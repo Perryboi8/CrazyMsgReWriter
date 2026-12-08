@@ -1,0 +1,23 @@
+[
+  {
+    "original": "Your rent is due Friday. Please send me $800.",
+    "style": "medieval",
+    "intensity": "medium",
+    "protected_details": ["Friday", "$800"],
+    "rewrite": "Hear ye! Thy rent of $800 is due Friday. Must send it to me"
+  },
+  {
+    "original": "Your rent is due Friday. Please send me $800.",
+    "style": "medieval",
+    "intensity": "high",
+    "protected_details": ["Friday", "$800"],
+    "rewrite": "Hear ye! The rent of $800 is due Friday. Must send shillings or stay on the cobble"
+  },
+  {
+    "original": "Your rent is due Friday. Please send me $800.",
+    "style": "medieval",
+    "intensity": "low",
+    "protected_details": ["Friday", "$800"],
+    "rewrite": "Thy amount of $800 is due this Friday."
+  }
+]
