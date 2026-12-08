@@ -19,5 +19,110 @@
     "intensity": "low",
     "protected_details": ["Friday", "$800"],
     "rewrite": "Thy amount of $800 is due this Friday."
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "medieval",
+    "intensity": "low",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Pray, return my book by Tuesday."
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "medieval",
+    "intensity": "medium",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Prithee, let my borrowed tome be returned to me by Tuesday."
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "medieval",
+    "intensity": "high",
+    "protected_details": ["Tuesday"],
+    "rewrite": "O keeper of my borrowed tome, I beseech thee: restore that volume unto my hands by Tuesday!"
+  },
+  {
+    "original": "Would you like to join us for dinner at 7 PM on Saturday?",
+    "style": "medieval",
+    "intensity": "low",
+    "protected_details": ["7 PM", "Saturday"],
+    "rewrite": "Wouldst thou like to join us for dinner at 7 PM on Saturday?"
+  },
+  {
+    "original": "Would you like to join us for dinner at 7 PM on Saturday?",
+    "style": "medieval",
+    "intensity": "medium",
+    "protected_details": ["7 PM", "Saturday"],
+    "rewrite": "Wilt thou join our company at the supper table at 7 PM on Saturday?"
+  },
+  {
+    "original": "Would you like to join us for dinner at 7 PM on Saturday?",
+    "style": "medieval",
+    "intensity": "high",
+    "protected_details": ["7 PM", "Saturday"],
+    "rewrite": "Say, noble friend, wouldst thou grace our supper table with thy presence at 7 PM on Saturday, that we might dine in fellowship?"
+  },
+  {
+    "original": "Sorry I missed your call. I can call you back after 4 PM.",
+    "style": "medieval",
+    "intensity": "low",
+    "protected_details": ["4 PM"],
+    "rewrite": "Pardon me for missing your call. I can call you back after 4 PM."
+  },
+  {
+    "original": "Sorry I missed your call. I can call you back after 4 PM.",
+    "style": "medieval",
+    "intensity": "medium",
+    "protected_details": ["4 PM"],
+    "rewrite": "Forgive me, for thy call went unanswered. After 4 PM, I shall be able to call thee back."
+  },
+  {
+    "original": "Sorry I missed your call. I can call you back after 4 PM.",
+    "style": "medieval",
+    "intensity": "high",
+    "protected_details": ["4 PM"],
+    "rewrite": "A thousand pardons do I beg, for I failed to answer thy call! Once the hour of 4 PM hath passed, I shall be able to return thy call."
+  },
+  {
+    "original": "I might be 10 minutes late. Please start without me if I am not there.",
+    "style": "medieval",
+    "intensity": "low",
+    "protected_details": ["10 minutes"],
+    "rewrite": "I may arrive 10 minutes late. Pray, start without me if I am not there."
+  },
+  {
+    "original": "I might be 10 minutes late. Please start without me if I am not there.",
+    "style": "medieval",
+    "intensity": "medium",
+    "protected_details": ["10 minutes"],
+    "rewrite": "Perchance I shall arrive 10 minutes late. Should I be absent, prithee begin without me."
+  },
+  {
+    "original": "I might be 10 minutes late. Please start without me if I am not there.",
+    "style": "medieval",
+    "intensity": "high",
+    "protected_details": ["10 minutes"],
+    "rewrite": "Hear this word of my possible delay: I may arrive 10 minutes late! Should my place stand empty, I beseech thee, let the proceedings commence without me."
+  },
+  {
+    "original": "Do not open the package until Maya arrives.",
+    "style": "medieval",
+    "intensity": "low",
+    "protected_details": ["Maya"],
+    "rewrite": "Pray, do not open the package until Maya arrives."
+  },
+  {
+    "original": "Do not open the package until Maya arrives.",
+    "style": "medieval",
+    "intensity": "medium",
+    "protected_details": ["Maya"],
+    "rewrite": "Leave the parcel unopened until Maya hath arrived."
+  },
+  {
+    "original": "Do not open the package until Maya arrives.",
+    "style": "medieval",
+    "intensity": "high",
+    "protected_details": ["Maya"],
+    "rewrite": "Heed well this charge: let no hand open the parcel ere Maya hath arrived!"
   }
 ]
