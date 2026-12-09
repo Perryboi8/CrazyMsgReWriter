@@ -16,16 +16,14 @@ Choose a path:
 
 ## Requirements and source code
 
-These commands target **Linux or WSL with Bash**. Install Git, Python 3.12 with virtual-environment support, and Node.js 22.12 or newer with npm. On other systems, adapt the shell and Python installation steps. First startup needs Internet access to download the base model; CPU inference is supported, so a local GPU is optional.
+These commands target **Linux or WSL with Bash**. Install Git, Python 3.12 with virtual-environment support, and Node.js 22.12 or newer with npm. On other systems you will need to adapt the shell and Python installation steps. First startup needs Internet access to download the base model; CPU inference is supported, so a local GPU is optional.
 
-Clone the `main` branch for the current application instructions and phrase-enforcement code. The initial release tag's automatically generated **Source code** archive predates these changes; use its uploaded model ZIP together with this branch's application code.
+Clone the `main` branch for the current application instructions and phrase-enforcement code. use its uploaded model ZIP together with this branch's application code.
 
 ```bash
 git clone --branch backend https://github.com/Perryboi8/CrazyMsgReWriter.git
 cd CrazyMsgReWriter
 ```
-
-Already cloned? Switch to `backend` after saving any local changes. Run the remaining commands from the **repository root**, and keep the same terminal open so exported variables remain available.
 
 ## Option 1: Run with the published adapter
 

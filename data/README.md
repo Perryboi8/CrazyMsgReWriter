@@ -1,5 +1,4 @@
-# Traning Dataset Understanding
-
+# Training Dataset Understanding
  - Total of 5 Fields
   - Original
     - The Original String/Text The User Passes Through
