@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
@@ -33,7 +33,34 @@ function App() {
   const [draftWord, setDraftWord] = useState("");
   const [error, setError] = useState("");
   const [request, setRequest] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [connection, setConnection] = useState("checking");
+  const [connectionError, setConnectionError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const activeRequest = useRef(null);
   const selected = PERSONALITIES.find((item) => item.value === personality);
+
+  async function checkConnection(signal) {
+    setConnection("checking");
+    setConnectionError("");
+    try {
+      const response = await fetch("/api/health", { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error();
+      const health = await response.json();
+      setConnection(health.ready ? "ready" : "offline");
+      if (!health.ready) setConnectionError(health.error || "The model is not ready yet.");
+    } catch (err) {
+      if (signal?.aborted) return;
+      setConnection("offline");
+      setConnectionError("The model connection is unavailable. Check again when it is ready.");
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    checkConnection(controller.signal);
+    return () => { controller.abort(); activeRequest.current?.abort(); };
+  }, []);
 
   function updateMessage(value) {
     setMessage(value);
@@ -56,8 +83,9 @@ function App() {
     setRequest(null);
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
+    if (activeRequest.current) return;
     const pending = draftWord.trim();
     const protectedDetails = [
       ...new Set([...words, ...(pending ? [pending] : [])]),
@@ -76,13 +104,50 @@ function App() {
     setWords(protectedDetails);
     setDraftWord("");
     setError("");
-    // This structured request can be sent to the model API when it is available.
-    setRequest({
-      original: message.trim(),
+    const payload = {
+      original: message,
       style: personality,
       intensity,
       protected_details: protectedDetails,
-    });
+    };
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setBusy(true);
+    setRequest(null);
+    setCopied(false);
+    try {
+      const response = await fetch("/api/rewrite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (response.status === 503) setConnection("offline");
+        const detail = data?.detail;
+        throw new Error(typeof detail === "string" ? detail : "The message could not be processed. Check its length and protected details.");
+      }
+      if (typeof data?.rewrite !== "string" || !data.rewrite.trim() || data.protected_details_preserved !== true) {
+        throw new Error("An incomplete result was received. Please try again.");
+      }
+      setRequest({ ...payload, rewrite: data.rewrite });
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setError(err.name === "TimeoutError" ? "The rewrite took too long. Try a shorter message." : err instanceof TypeError ? "The model connection was interrupted. Please check the connection and try again." : err.message);
+    } finally {
+      activeRequest.current = null;
+      setBusy(false);
+    }
+  }
+
+  async function copyRewrite() {
+    try {
+      await navigator.clipboard.writeText(request.rewrite);
+      setCopied(true);
+    } catch {
+      setError("Copy is unavailable. You can select and copy the rewrite directly.");
+    }
   }
 
   function reset() {
@@ -134,6 +199,8 @@ function App() {
           </p>
         </section>
         <form onSubmit={submit}>
+          <fieldset className="editor-fields" disabled={busy}>
+          <legend className="sr-only">Compose a rewrite</legend>
           <div className="workspace">
             <section
               className="card composer"
@@ -160,10 +227,11 @@ function App() {
                 value={message}
                 onChange={(event) => updateMessage(event.target.value)}
                 placeholder="Type or paste your message here..."
+                maxLength={1000}
               />
               <div className="message-meta">
                 <span>Write what you want to say.</span>
-                <span>{message.length} characters</span>
+                <span>{message.length} / 1,000 characters</span>
               </div>
               <div className="field-heading">
                 <label htmlFor="protected">Protect important details</label>
@@ -179,6 +247,7 @@ function App() {
                   onChange={(event) => setDraftWord(event.target.value)}
                   aria-describedby="protected-help"
                   placeholder="e.g. Friday or $800"
+                  maxLength={200}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") {
                       event.preventDefault();
@@ -224,8 +293,8 @@ function App() {
                 <button className="reset-button" type="button" onClick={reset}>
                   Start over
                 </button>
-                <button className="primary-button" type="submit">
-                  <span aria-hidden="true">✳</span> Preview request
+                <button className="primary-button" type="submit" disabled={busy || connection !== "ready"}>
+                  <span aria-hidden="true">✳</span> {busy ? "Rewriting…" : "Rewrite message"}
                 </button>
               </div>
             </section>
@@ -290,25 +359,30 @@ function App() {
               <div className="model-note">
                 <span aria-hidden="true">✧</span>
                 <p>
-                  <strong>Preview mode</strong>The model is not connected yet.
+                  <strong>{connection === "ready" ? "Trained model connected" : connection === "checking" ? "Connecting to the model…" : "Model unavailable"}</strong>
+                  {connection === "ready" ? "Experimental model · trained on a small sample. Review the meaning before using a rewrite." : connectionError}
+                  <button type="button" className="text-button connection-button" disabled={connection === "checking" || busy} onClick={() => checkConnection()}>Check connection</button>
                 </p>
               </div>
             </aside>
           </div>
+          </fieldset>
         </form>
         <section
           className={`card result${request ? " has-request" : ""}`}
           aria-live="polite"
+          aria-busy={busy}
         >
           <div className="result-icon" aria-hidden="true">
             ✧
           </div>
           <div className="result-content">
-            {request ? (
+            {busy ? (
+              <><span className="section-kicker">WORKING ON YOUR MESSAGE</span><h2>Adding a little character…</h2><p>This may take a moment. Your rewrite will appear here.</p></>
+            ) : request ? (
               <>
-                <span className="section-kicker">READY FOR THE MODEL</span>
-                <h2>Request preview</h2>
-                <blockquote>{request.original}</blockquote>
+                <div className="result-heading"><div><span className="section-kicker">YOUR REWRITE</span><h2>Your message, with character</h2></div><button type="button" className="text-button" onClick={copyRewrite}>{copied ? "Copied!" : "Copy rewrite"}</button></div>
+                <blockquote>{request.rewrite}</blockquote>
                 <div className="request-meta">
                   <span>
                     Personality: <strong>{request.style}</strong>
@@ -323,15 +397,14 @@ function App() {
                     </strong>
                   </span>
                 </div>
-                <p>
-                  This is a preview of your request, not a generated rewrite.
-                </p>
+                <p>{request.protected_details.length ? "✓ All protected details are present. " : ""}Review the meaning before sharing.</p>
+                <details className="original-message"><summary>View original message</summary><p>{request.original}</p></details>
               </>
             ) : (
               <>
                 <span className="section-kicker">YOUR RESULT</span>
                 <h2>Your message, with a twist</h2>
-                <p>Fill in your message and preview the request here.</p>
+                <p>Write a message, choose its personality, and make it your own.</p>
               </>
             )}
           </div>
