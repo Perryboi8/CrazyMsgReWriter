@@ -16,25 +16,25 @@ spec:
               set -euo pipefail
               : "${GIT_REF:?Set GIT_REF to a pushed commit SHA before submitting}"
               export HF_HOME=/work/huggingface
-              git clone https://github.com/Perryboi8/CrazyMsgReWriter.git /tmp/project
-              cd /tmp/project
-              git checkout "$GIT_REF"
-              git rev-parse HEAD > /work/source-commit.txt
+              [[ "$GIT_REF" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "GIT_REF must be a full commit SHA" >&2; exit 1; }
+              python -c 'import os, urllib.request, zipfile; ref=os.environ["GIT_REF"]; urllib.request.urlretrieve("https://github.com/Perryboi8/CrazyMsgReWriter/archive/" + ref + ".zip", "/tmp/source.zip"); zipfile.ZipFile("/tmp/source.zip").extractall("/tmp/source")'
+              cd "/tmp/source/CrazyMsgReWriter-${GIT_REF}"
+              printf '%s\n' "$GIT_REF" > /work/source-commit.txt
               python -m pip install -r training/requirements.txt
               python training/prepare.py --output /work/splits
               python training/train.py --splits /work/splits --output /work/run --epochs 1
               python training/evaluate.py --input /work/splits/validation.json --adapter /work/run/adapter --output /work/run/validation-results.json
           env:
             - name: GIT_REF
-              value: "REPLACE_WITH_PUSHED_COMMIT_SHA"
+              value: "481d8bb7b001257588c7a1a5ba0a1ee1f7f21ded"
           resources:
             requests:
               cpu: "2"
               memory: 8Gi
               nvidia.com/gpu: 1
             limits:
-              cpu: "4"
-              memory: 16Gi
+              cpu: "2"
+              memory: 8Gi
               nvidia.com/gpu: 1
           volumeMounts:
             - name: work

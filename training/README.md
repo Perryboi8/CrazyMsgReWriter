@@ -40,7 +40,7 @@ Do not place real private user messages in the public Git repository. Save and v
 Prerequisites: an NRP namespace, a working `kubectl` context, permission to create PVCs and Jobs, access to one compatible NVIDIA GPU, and outbound access to GitHub, PyPI and Hugging Face. Confirm the image and CUDA driver are compatible with the assigned node. NRP scheduling or namespace policy may require different CPU, memory, storage or GPU settings. The sample is not yet tested on your cluster.
 
 1. Commit and push this branch to GitHub. Note its commit SHA with `git rev-parse HEAD`. The repository is public, so only push content you intend to publish.
-2. Edit `training/nrp/job.yaml` and replace `REPLACE_WITH_PUSHED_COMMIT_SHA` with that SHA. Since the Job clones from GitHub, the commit must already be reachable there. For reproducibility use a published commit SHA, not a moving branch name. If you edit the manifest after the commit, the change to the local manifest need not be pushed for `kubectl apply` to read it.
+2. Edit `training/nrp/job.yaml` and set `GIT_REF` to that SHA. The Job downloads the public GitHub archive for that commit, so the commit must already be reachable there. For reproducibility use a full published commit SHA, not a moving branch name. If you edit the manifest after the commit, the change to the local manifest need not be pushed for `kubectl apply` to read it.
 3. Create the separate volume and wait until it is bound:
 
    ```bash
