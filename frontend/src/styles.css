@@ -538,6 +538,36 @@ blockquote {
   white-space: nowrap;
   border: 0;
 }
+.editor-fields {
+  min-width: 0;
+}
+.result-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.original-message {
+  margin-top: 18px;
+  color: #74628d;
+  font-size: 13px;
+}
+.original-message summary {
+  cursor: pointer;
+}
+.original-message p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.connection-button {
+  display: block;
+  white-space: normal;
+  text-align: left;
+}
+.model-note p {
+  overflow-wrap: anywhere;
+}
 @media (min-width: 1500px) {
   .intro {
     padding-top: 70px;
