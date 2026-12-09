@@ -1,5 +1,7 @@
 # Run the trained model with the frontend
 
+For a fresh install, follow the [root README's release setup](../README.md#option-1-run-with-the-published-adapter), which includes cloning the current branch, downloading/verifying the release ZIP, selecting its adapter path, and starting the complete app. To train your own weights first, use the [NRP and kubectl guide](../training/README.md).
+
 Run commands from the repository root. The server uses Qwen2.5-0.5B-Instruct and the downloaded LoRA adapter. It loads the model once and generates real sentences, with no canned-response fallback. The live prompt allows meaning changes while requiring exact protected strings. The current adapter is a smoke-test experiment; fluency and style are still limited by its training.
 
 ## First-time setup (CPU demo)
@@ -51,7 +53,7 @@ API contract checks can run without model weights:
 
 ```bash
 python -m pip install pytest httpx
-python -m pytest backend/test_app.py
+python -m pytest backend/test_app.py backend/test_constraints.py -q
 ```
 
 References: [PEFT model loading](https://huggingface.co/docs/peft/en/package_reference/peft_model), [Vite API proxy](https://vite.dev/config/server-options#server-proxy).
