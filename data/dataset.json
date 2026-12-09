@@ -42,6 +42,48 @@
     "rewrite": "O keeper of my borrowed tome, I beseech thee: restore that volume unto my hands by Tuesday!"
   },
   {
+    "original": "Please return my book by Tuesday.",
+    "style": "pirate",
+    "intensity": "low",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Please return me book by Tuesday, matey."
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "pirate",
+    "intensity": "medium",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Arr, matey, please return me book by Tuesday."
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "pirate",
+    "intensity": "high",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Arrr, me hearty, sail me book back to me by Tuesday, if ye please!"
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "irish gangster",
+    "intensity": "low",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Please return my book by Tuesday, pal."
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "irish gangster",
+    "intensity": "medium",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Listen, pal, do me a favour and return my book by Tuesday."
+  },
+  {
+    "original": "Please return my book by Tuesday.",
+    "style": "irish gangster",
+    "intensity": "high",
+    "protected_details": ["Tuesday"],
+    "rewrite": "Right then, pal, do me a favour and have my book back to me by Tuesday, will you?"
+  },
+  {
     "original": "Would you like to join us for dinner at 7 PM on Saturday?",
     "style": "medieval",
     "intensity": "low",
