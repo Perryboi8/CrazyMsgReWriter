@@ -9,6 +9,20 @@ const PERSONALITIES = [
     icon: "♜",
     description: "A little old-world charm. A message fit for the royal court.",
   },
+  {
+    value: "pirate",
+    label: "Pirate",
+    icon: "🏴‍☠️",
+    description:
+      "A treacherous outlaw of the sea. A message fit for the worst of them",
+  },
+  {
+    value: "irish gangster",
+    label: "Irish Gangster",
+    icon: "☘️",
+    description:
+      "Quick Tempered Guinness loving notorious gangster from the 1920's Era. A message fit for the bar fight",
+  },
 ];
 
 function App() {
