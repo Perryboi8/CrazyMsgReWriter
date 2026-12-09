@@ -1,63 +1,197 @@
-# Model training experiment
+# Train your own adapter on NRP
 
-This is an independent smoke-test pipeline; it does not modify or connect the frontend. It fine-tunes a LoRA adapter on Qwen2.5-0.5B-Instruct, a pretrained model. It does not pretrain a model from scratch. The current dataset is far too small for a meaningful quality evaluation: six distinct original messages produce four training, one validation and one test original. Review and expand examples before using the result.
+This guide fine-tunes a LoRA adapter on **Qwen2.5-0.5B-Instruct**, saves it to an NRP persistent volume, and downloads it for use in the app. It does not pretrain a language model from scratch or deploy an inference service.
 
-## Three personalities
+For running the app without training, use the [published-adapter setup](../README.md#option-1-run-with-the-published-adapter). Commands below use Linux/WSL Bash and run from the repository root. Use the same terminal throughout, or restore the environment variables when opening a new one.
 
-The model takes a style as an input and trains one adapter for all three personalities. Use these exact values, which match the frontend: `medieval`, `pirate`, and `irish gangster`. The intensity values are `low`, `medium`, and `high`. The source data includes three smoke-test examples for each of pirate and Irish gangster, all based on a single original message. These examples are only enough to exercise the training pipeline, not to teach or evaluate those styles reliably. Prompting the base model for a style is not evidence that fine-tuning taught it that style.
+## 1. Get access and connect kubectl
 
-Add varied original messages and, where practical, provide examples for each style and intensity on the same original. Preserve the original meaning and exact protected details; avoid turning a gangster tone into threats or invented facts. Review all examples, including the existing rent examples, before using them for training. Keep examples reasonably balanced across styles and intensities. Group related or paraphrased originals before splitting if they could leak the same content across splits; the script only groups exact originals after trimming whitespace.
+You need your own NRP account and membership in a namespace that can create Jobs, Pods and PVCs and request a compatible NVIDIA GPU. Access to this public Git repository does not grant cluster access.
 
-Preparation prints counts for each style and intensity in every split and warns if a style is missing. For a three-style experiment, use `--require-all-styles` to fail if any style is absent from train, validation, or test. The deterministic split is not stratified, so a particular seed may lack coverage even when the complete dataset includes all styles; add sufficiently varied data and inspect the counts. Presence alone is not enough for a meaningful comparison. The evaluator reports protected-detail preservation by style and intensity, but each style and intensity also needs human review for tone, intensity and meaning.
+Follow the official [NRP getting-access guide](https://nrp.ai/documentation/userdocs/start/getting-started/) to register/join a namespace and install:
 
-## What each step does
+- [`kubectl`](https://kubernetes.io/docs/tasks/tools/), the Kubernetes command-line tool.
+- The [`kubelogin` OIDC plugin](https://github.com/int128/kubelogin) used by NRP's kubeconfig.
+- The [NRP kubeconfig](https://nrp.ai/config), configured as described in the NRP guide. If you already have a kubeconfig for other clusters, use a separate file and `KUBECONFIG` rather than overwriting it. Do not commit kubeconfig or tokens to Git.
 
-- `prepare.py` checks the JSON fields and exact protected details, then deterministically splits by original message so intensity variants stay together. It does not check meaning, tone, semantic duplicates or data licensing; review these manually.
-- `train.py` trains only LoRA adapter weights, evaluates on validation data and saves checkpoints and the adapter.
-- `evaluate.py` generates both base and adapted outputs using the same prompt and deterministic decoding. It reports exact-detail checks and saves outputs for human review. This check alone does not establish that meaning or tone is correct.
-- The test split is held out. Use validation results for development, and use the test split for a final comparison after choices are fixed.
-
-## Local data check
-
-From the repository root, using Python 3:
+After configuration, inspect your contexts and select the Nautilus context. If your context has a different name, substitute that name:
 
 ```bash
-python training/prepare.py --output /tmp/cmr-splits
+kubectl config get-contexts
+kubectl config use-context nautilus
+kubectl config set-context --current --namespace=YOUR_NAMESPACE
+kubectl config view --minify -o jsonpath='{..namespace}{"\n"}'
+kubectl get pods
+kubectl get resourcequota
+kubectl get storageclass
 ```
 
-Once examples for all three styles are available, check coverage with:
+Replace `YOUR_NAMESPACE` with your actual namespace. The first cluster request may open a browser for login. An empty pod list is normal. A `Forbidden` error means access or namespace membership needs to be resolved before creating resources.
+
+The supplied manifests request one generic `nvidia.com/gpu`, two CPUs and 8 GiB RAM with equal requests/limits. The PVC requests 10 GiB from `rook-cephfs`. Check that your namespace can use these resources. Special GPU types have different resource names and access rules; see [NRP GPU Pods](https://nrp.ai/documentation/userdocs/running/gpu-pods/). Available storage classes and regional restrictions are described in [NRP Ceph storage](https://nrp.ai/documentation/userdocs/storage/ceph/).
+
+## 2. Prepare the source and data
+
+If you have not cloned the project, follow [the root README](../README.md#requirements-and-source-code). To change and publish your own dataset, fork the public repository and use your fork as the source.
+
+Each row in `data/dataset.json` contains:
+
+```json
+{
+  "original": "Please tell my wife I will be home soon.",
+  "style": "medieval",
+  "intensity": "medium",
+  "protected_details": ["wife"],
+  "rewrite": "Pray, tell my wife that I shall return home soon."
+}
+```
+
+Use the exact style labels `medieval`, `pirate`, `irish gangster` and intensity labels `low`, `medium`, `high`. Protected phrases must appear exactly in both the original and target rewrite. Include varied, reviewed originals and balance styles and intensities. The current dataset is only for a smoke test, with six distinct original messages; the Pirate and Irish Gangster examples share one original. It cannot provide meaningful evaluation of all three personalities.
+
+The live app allows meaning changes. The existing training prompt in `training/common.py` still asks to preserve meaning, and `training/evaluate.py` uses that training prompt. Decide on the intended objective before a new training run: if creative changes are desired, update `SYSTEM` and review the target rewrites to match that objective. The app's decoding constraints enforce protected strings separately from what the adapter learns.
+
+Check and split the data locally; this needs Python only, not a local GPU or training packages:
 
 ```bash
-python training/prepare.py --output /tmp/cmr-three-style-splits --require-all-styles
+python3.12 training/prepare.py --output /tmp/cmr-splits
 ```
 
-The provided NRP job deliberately allows incomplete coverage for a pipeline smoke test. For a real three-style experiment, add `--require-all-styles` to its preparation command and use reviewed, representative data.
+The script prints per-style/per-intensity counts for training, validation and test. All variants of the same original stay together. Related paraphrases need manual grouping or deduplication, because grouping is based on exact originals after trimming whitespace.
 
-Do not place real private user messages in the public Git repository. Save and version the dataset splits for any actual experiment. If examples are expanded, make new splits once, without looking at test results while tuning.
+After expanding the data, require all personalities in each split:
 
-## NRP smoke test
+```bash
+python3.12 training/prepare.py --output /tmp/cmr-three-style-splits --require-all-styles
+```
 
-Prerequisites: an NRP namespace, a working `kubectl` context, permission to create PVCs and Jobs, access to one compatible NVIDIA GPU, and outbound access to GitHub, PyPI and Hugging Face. Confirm the image and CUDA driver are compatible with the assigned node. NRP scheduling or namespace policy may require different CPU, memory, storage or GPU settings. The sample is not yet tested on your cluster.
+This strict command is expected to fail on the current small dataset: validation/test have no Pirate or Irish Gangster examples. Presence in each split is a minimum coverage check, not evidence of enough data. Review all intensity counts as well. The deterministic split is not stratified.
 
-1. Commit and push this branch to GitHub. Note its commit SHA with `git rev-parse HEAD`. The repository is public, so only push content you intend to publish.
-2. Edit `training/nrp/job.yaml` and set `GIT_REF` to that SHA. The Job downloads the public GitHub archive for that commit, so the commit must already be reachable there. For reproducibility use a full published commit SHA, not a moving branch name. If you edit the manifest after the commit, the change to the local manifest need not be pushed for `kubectl apply` to read it.
-3. Create the separate volume and wait until it is bound:
+Keep the final test set untouched while choosing training settings. The job runs preparation from its checked-out dataset; for the same data and seed it recreates the same split. Freeze the source commit and split files for a reported experiment.
 
-   ```bash
-   kubectl apply -f training/nrp/pvc.yaml
-   kubectl get pvc crazy-message-training -w
-   ```
+## 3. Choose the training commit and settings
 
-   Stop the watch with Ctrl+C once the status is `Bound`. The class uses a `Delete` reclaim policy; deleting the PVC can permanently delete its data. Back up valuable outputs.
-4. Launch and monitor the Job:
+Commit and push your reviewed dataset and training-code changes. Run:
 
-   ```bash
-   kubectl apply -f training/nrp/job.yaml
-   kubectl get pods -l job-name=crazy-message-smoke -w
-   kubectl logs -f job/crazy-message-smoke
-   ```
+```bash
+git status
+git rev-parse HEAD
+```
 
-   If pending, inspect `kubectl describe pod -l job-name=crazy-message-smoke` for scheduling events. The job uses `/work` on the PVC for the model cache, splits, checkpoints, source commit and validation outputs. Each run writes to the same paths: copy any results you want to keep before rerunning. Deleting and recreating the Job may be needed for another run.
-5. After a successful run, retrieve `run/adapter` **and** the run configuration, split files, source commit, logs, and evaluation outputs from the PVC. The adapter requires the base model to be loaded. For a final held-out comparison, run `evaluate.py --input /work/splits/test.json --adapter /work/run/adapter --output /work/run/test-results.json` in a compatible GPU environment after development decisions are fixed.
+Copy the full 40-character SHA of the **pushed** commit. Local edits do not reach the cluster automatically.
 
-The job installs pinned top-level dependencies at runtime; transitive dependencies and the base-model revision are not pinned. For a reproducible research run, lock the complete environment, pin the base model revision, and record CUDA, GPU, package versions, prompts, and evaluation settings. An opportunistic job can be preempted; persistent checkpoints help, but this example does not automatically resume training.
+Open `training/nrp/job.yaml` and update these values before every new experiment:
+
+| Setting | What to check |
+| --- | --- |
+| `GIT_REF` | Replace the existing example SHA with your pushed commit SHA. Leaving it unchanged trains the old dataset. |
+| GitHub archive URL | The job downloads from `Perryboi8/CrazyMsgReWriter`. For a fork, change this URL to your public fork. |
+| Archive directory in `cd` | If you renamed the fork, match GitHub's `<repository-name>-<SHA>` archive folder. |
+| `--epochs 1` | One epoch is a pipeline smoke test. For a larger experiment, choose a value such as `--epochs 3` and compare validation results. More epochs do not guarantee better results. |
+| Preparation command | Add `--require-all-styles` for a three-style experiment once the dataset passes coverage checks. |
+| Output paths | `/work/run`, `/work/splits`, and `/work/source-commit.txt` are reused. Download earlier results before rerunning or choose new paths consistently. |
+
+The job downloads a public commit ZIP with Python, so its image does not need Git installed. It installs the pinned top-level training dependencies inside the GPU container; you do not need CUDA training packages installed on your laptop.
+
+The submitted manifest is read from your local file, so an edit that only sets `GIT_REF` does not itself need another push. The source commit it references must already be public and must contain your dataset and scripts.
+
+## 4. Create persistent storage and launch
+
+The project uses a separate PVC, `crazy-message-training`. If that name already belongs to an unrelated experiment in a shared namespace, change `claimName`/PVC names in all three manifests and the commands below.
+
+```bash
+kubectl apply -f training/nrp/pvc.yaml
+kubectl get pvc crazy-message-training -w
+```
+
+Wait for `Bound`, then press Ctrl+C to stop the watch. The PVC keeps results after a pod ends. If it stays pending, inspect `kubectl describe pvc crazy-message-training` and the storage-class/access configuration.
+
+If a Job named `crazy-message-smoke` already exists from your previous run, save any logs/results you need, then delete that Job before resubmitting. Kubernetes usually does not allow changing an existing Job's pod template. Do not delete someone else's Job or the PVC.
+
+```bash
+kubectl apply -f training/nrp/job.yaml
+kubectl get pods -l job-name=crazy-message-smoke -w
+```
+
+Once the pod starts, stop the watch with Ctrl+C and follow the logs:
+
+```bash
+kubectl logs -f job/crazy-message-smoke
+```
+
+A successful run downloads the model, prepares data, trains one adapter, saves it, and generates validation comparisons. Look for `Adapter saved to /work/run/adapter`, then check that the entire Job finished:
+
+```bash
+kubectl get job crazy-message-smoke
+```
+
+Expect `1/1` completions. If the Job fails, preserve its logs before deleting it:
+
+```bash
+kubectl describe pod -l job-name=crazy-message-smoke
+kubectl logs job/crazy-message-smoke
+```
+
+A pending pod is a scheduling/storage/quota issue, not necessarily a training error. Check GPU compatibility with the image's CUDA version, CPU/memory policy, namespace access and outbound connectivity. The template uses `backoffLimit: 0`, so failures do not automatically retry. Fix the cause, then delete/recreate the failed Job. Do not leave idle GPU pods running.
+
+## 5. Download the adapter and results
+
+A completed training container cannot be used for normal `kubectl cp`. Start the supplied temporary **CPU-only**, read-only download pod on the same PVC:
+
+```bash
+kubectl apply -f training/nrp/download-pod.yaml
+kubectl wait --for=condition=Ready pod/cmr-download --timeout=120s
+kubectl exec cmr-download -- ls /work/run/adapter
+```
+
+Create a new local result directory for this run and copy the artifacts. Do this only after training is complete:
+
+```bash
+cmr_results_dir="$HOME/cmr-training-results-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$cmr_results_dir"
+kubectl cp cmr-download:/work/run "$cmr_results_dir/run"
+kubectl cp cmr-download:/work/splits "$cmr_results_dir/splits"
+kubectl cp cmr-download:/work/source-commit.txt "$cmr_results_dir/source-commit.txt"
+kubectl logs job/crazy-message-smoke > "$cmr_results_dir/training.log"
+ls "$cmr_results_dir/run/adapter"
+```
+
+Keep the complete `adapter` directory together, especially its `.safetensors` weights, adapter configuration and tokenizer files. The `run` directory also includes checkpoints and validation outputs. There is no need to download the large `/work/huggingface` base-model cache; the local app can download the base model itself.
+
+`run/validation-results.json` compares raw base-model and adapter outputs with the training prompt. It does **not** run the web app's protected-phrase processor. Use it to assess learned behavior, then separately test the complete app. Exact-string scores alone do not measure personality, fluency or intensity.
+
+For a final test comparison, run the following in a compatible CUDA Python environment with the training dependencies and mounted/copied files, after training decisions are fixed. This is a Python command inside that environment, not a `kubectl` command to execute on a completed container:
+
+```bash
+python training/evaluate.py --input /work/splits/test.json --adapter /work/run/adapter --output /work/run/test-results.json
+```
+
+If you perform that additional evaluation, copy the new results too. The existing Job evaluates validation data only.
+
+## 6. Clean up compute resources
+
+Once the files are copied, delete the project Job and helper pod. The helper has no GPU and exits after one hour, but still remove it promptly:
+
+```bash
+kubectl delete pod cmr-download --ignore-not-found
+kubectl delete job crazy-message-smoke --ignore-not-found
+kubectl get pods
+```
+
+Deleting the Job also removes its training pod. Leave unrelated resources alone. These commands keep the PVC and its results. The PVC's storage class uses a Delete reclaim policy; deleting the PVC can permanently delete its data, so keep local backups.
+
+## 7. Run the app with your new adapter
+
+Install the local environment and build the frontend using [the root setup instructions](../README.md#option-1-run-with-the-published-adapter). Skip the published-release download, since you already have your own adapter.
+
+In the same terminal used for downloading, point to this run:
+
+```bash
+source .venv/bin/activate
+export CMR_ADAPTER_PATH="$cmr_results_dir/run/adapter"
+npm --prefix frontend run build
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+In another terminal or on another day, substitute the actual absolute path to your downloaded `run/adapter` directory. Restart the backend whenever changing adapters; editing the dataset alone does not change a running model. Open http://127.0.0.1:8000 after startup. No NRP pod is needed for local CPU inference.
+
+For reproducible experiments, record the complete package environment, GPU/CUDA versions, dataset splits, prompts and base-model revision. Top-level dependencies are pinned, but transitive dependencies and the base-model revision are not. The template does not automatically resume from checkpoints after interruption.

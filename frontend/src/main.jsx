@@ -360,7 +360,7 @@ function App() {
                 <span aria-hidden="true">✧</span>
                 <p>
                   <strong>{connection === "ready" ? "Trained model connected" : connection === "checking" ? "Connecting to the model…" : "Model unavailable"}</strong>
-                  {connection === "ready" ? "Experimental model · trained on a small sample. Review the meaning before using a rewrite." : connectionError}
+                  {connection === "ready" ? "Your protected words stay exactly as written. Let the rest of the message take on a new personality." : connectionError}
                   <button type="button" className="text-button connection-button" disabled={connection === "checking" || busy} onClick={() => checkConnection()}>Check connection</button>
                 </p>
               </div>
@@ -397,7 +397,7 @@ function App() {
                     </strong>
                   </span>
                 </div>
-                <p>{request.protected_details.length ? "✓ All protected details are present. " : ""}Review the meaning before sharing.</p>
+                <p>{request.protected_details.length ? "✓ All protected details are present. " : ""}Meaning may change with the personality.</p>
                 <details className="original-message"><summary>View original message</summary><p>{request.original}</p></details>
               </>
             ) : (

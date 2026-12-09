@@ -1,6 +1,8 @@
 # Run the trained model with the frontend
 
-Run commands from the repository root on branch `model-training`. The server uses the existing training prompt, Qwen2.5-0.5B-Instruct and the downloaded LoRA adapter. It loads the model once and generates real rewrites, with no canned-response fallback. The current adapter is a smoke-test experiment; review generated meaning and style manually.
+For a fresh install, follow the [root README's release setup](../README.md#option-1-run-with-the-published-adapter), which includes cloning the current branch, downloading/verifying the release ZIP, selecting its adapter path, and starting the complete app. To train your own weights first, use the [NRP and kubectl guide](../training/README.md).
+
+Run commands from the repository root. The server uses Qwen2.5-0.5B-Instruct and the downloaded LoRA adapter. It loads the model once and generates real sentences, with no canned-response fallback. The live prompt allows meaning changes while requiring exact protected strings. The current adapter is a smoke-test experiment; fluency and style are still limited by its training.
 
 ## First-time setup (CPU demo)
 
@@ -41,8 +43,9 @@ Keep the API running on port 8000. In a second terminal run `npm --prefix fronte
 - `GET /api/health`: readiness, base-model identifier and device.
 - `POST /api/rewrite`: accepts `original`, `style`, `intensity`, and `protected_details`; returns `rewrite` and `protected_details_preserved`.
 - Styles match the frontend: `medieval`, `pirate`, `irish gangster`. Intensities: `low`, `medium`, `high`.
-- Inputs are limited to 1,000 characters, 20 protected details and 384 prompt tokens to keep the demo bounded. Generated output is limited to 128 tokens. Use short messages for review.
-- A rewrite missing any protected string is rejected rather than displayed as valid. Exact-string checks do not assess meaning or tone. No automatic retries change the input or drop a protected detail.
+- Inputs are limited to 1,000 characters, 20 protected details and 384 prompt tokens to keep the demo bounded. A retry allows up to 768 prompt tokens. Output normally allows 128 tokens, with a larger budget when needed to fit protected phrases; requests requiring more than 512 output tokens are rejected. Use short messages for review.
+- Protected phrases are enforced during token generation. The model chooses surrounding text; after a short gap or before it can end early, a decoding processor requires the next missing phrase verbatim, then lets the model continue. This uses the trained model plus explicit decoding constraints, rather than demonstrating that the adapter learned perfect preservation. Meaning can change; word placement and fluency may be awkward.
+- The final exact-string check and one retry remain as safeguards for unusual tokenizer or output-format cases. A second failure is rejected instead of returning a result that is missing a requested phrase. No code copies the original or appends a keyword list as a fallback.
 - The demo handles one generation at a time; overlapping requests receive HTTP 429. Run a single worker to avoid duplicating model memory. A browser timeout does not stop an already-running generation.
 - This is a local review server. Public hosting needs an appropriate serving setup with authentication, request limits and deployment configuration.
 
@@ -50,7 +53,7 @@ API contract checks can run without model weights:
 
 ```bash
 python -m pip install pytest httpx
-python -m pytest backend/test_app.py
+python -m pytest backend/test_app.py backend/test_constraints.py -q
 ```
 
 References: [PEFT model loading](https://huggingface.co/docs/peft/en/package_reference/peft_model), [Vite API proxy](https://vite.dev/config/server-options#server-proxy).
