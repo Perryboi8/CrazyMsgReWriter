@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: crazy-message-smoke
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: train
+          image: pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
+          command: ["bash", "-lc"]
+          args:
+            - |
+              set -euo pipefail
+              : "${GIT_REF:?Set GIT_REF to a pushed commit SHA before submitting}"
+              export HF_HOME=/work/huggingface
+              git clone https://github.com/Perryboi8/CrazyMsgReWriter.git /tmp/project
+              cd /tmp/project
+              git checkout "$GIT_REF"
+              git rev-parse HEAD > /work/source-commit.txt
+              python -m pip install -r training/requirements.txt
+              python training/prepare.py --output /work/splits
+              python training/train.py --splits /work/splits --output /work/run --epochs 1
+              python training/evaluate.py --input /work/splits/validation.json --adapter /work/run/adapter --output /work/run/validation-results.json
+          env:
+            - name: GIT_REF
+              value: "REPLACE_WITH_PUSHED_COMMIT_SHA"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              nvidia.com/gpu: 1
+            limits:
+              cpu: "4"
+              memory: 16Gi
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: work
+          persistentVolumeClaim:
+            claimName: crazy-message-training
